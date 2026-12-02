@@ -1,0 +1,20 @@
+services:
+  backend:
+    build: ./backend
+    environment:
+      LIVE_ENABLED: ${LIVE_ENABLED:-false}
+      PUBLIC_DEMO_ONLY: ${PUBLIC_DEMO_ONLY:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      DEEPGRAM_API_KEY: ${DEEPGRAM_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      APP_ORIGINS: ${APP_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+    volumes:
+      - meetings:/data
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+volumes:
+  meetings:

@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.vercel/
+.render/
+.venv/
+node_modules/
+dist/
+__pycache__/
+*.sqlite*
+*.db
+*.db-*
+.pytest_cache/
+tmp/
