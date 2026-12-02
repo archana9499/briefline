@@ -73,7 +73,7 @@ Copy `.env.example` to `.env` for backend overrides. Leave the default settings 
 | `DEEPGRAM_API_KEY` | Backend key for streaming transcription. Required for live mode. |
 | `OPENAI_API_KEY` | Backend key for structured analysis. Required for live mode. |
 | `OPENAI_MODEL` | Structured Outputs-capable model. Defaults to `gpt-4o-mini`. |
-| `PUBLIC_DEMO_ONLY` | Set `true` for a public demo. Forces live mode off, uses the built-in scenario metadata and rejects guideline uploads. |
+| `PUBLIC_DEMO_ONLY` | Forces live mode off and uses built-in scenario metadata. The Vercel demo allows validated guideline uploads. |
 | `APP_ORIGINS` | Comma-separated allowed frontend origins for browser API calls and WebSockets. Include the exact scheme, hostname and port. |
 | `DB_PATH` | SQLite path. The local default is `backend/meetings.sqlite`. The container default is `/data/meetings.sqlite`. |
 | `VITE_API_URL` | Public backend origin, set at frontend build time for a split deployment. Keep provider keys out of all Vite variables. |
@@ -88,12 +88,16 @@ Live microphone streaming requires HTTPS or localhost and Opus recording support
 4. For a single OpenAI request, end the meeting promptly once the lines have been spoken. The final pass should capture the stated requirements and ask about ERP integration because the sample makes that a required topic. To check a second analysis update, use **Analyse now** after the first transcript arrives, then say “The ERP is Atlas and receives a nightly file of pallet receipts” and end the meeting.
 5. In **Review & export**, verify the follow-up status and supporting evidence, then preview the BRD. Select **Download PDF** to prepare it and **Save PDF** to save it. If Deepgram reports an incomplete stream close, review the last transcript lines for missing words.
 
-## Deploy a public demo with Render and Vercel
+## Deploy the public demo on Vercel Hobby with Neon Free
 
-1. Push the source to a Git repository connected to Render and Vercel.
-2. On Render, create a Docker web service on the **Free** instance type with root directory `backend` and health-check path `/api/config`. Set `LIVE_ENABLED=false`, `PUBLIC_DEMO_ONLY=true` and `DB_PATH=/tmp/briefline.sqlite`. Leave both provider API keys unset. Set `APP_ORIGINS` to the exact Vercel production origin once it is assigned. [Render web services](https://render.com/docs/web-services) · [Render Free limits](https://render.com/docs/free)
-3. On Vercel, import the repository into a **Hobby** scope, select root directory `frontend` and the Vite preset. Use `npm run build` with output directory `dist`. Set `VITE_API_URL` to the Render HTTPS origin in the production environment, then deploy. Vite reads this value at build time. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
-4. Confirm `/api/config` reports `public_demo_only: true` and `live: false`. Verify a request from the production origin and run the three demos through review and PDF export. Use separate browser sessions to check that each meeting requires its own bearer token.
+The production frontend is a Vite project on Vercel's CDN. A second Vercel project runs FastAPI as a Python function. Neon stores the demo meeting document as JSONB, keyed by meeting ID and a hash of its bearer token. Row locks serialize updates within each meeting, and Postgres coordinates admission across function instances. The browser keeps the meeting token in tab session storage. Local Docker continues to use SQLite and the existing live providers.
+
+1. Create a Neon **Free** project and run [the schema](backend/neon.sql) in its SQL editor. Copy the pooled Postgres connection URL with TLS enabled.
+2. Import the GitHub repository into a Vercel **Hobby** scope. Create the API project with root directory `backend` and the **FastAPI** preset. Set the backend's server-side `DATABASE_URL` to the pooled Neon URL, `PUBLIC_DEMO_ONLY=true`, `LIVE_ENABLED=false`, and `CRON_SECRET` to a random value of at least 32 characters. Leave both paid provider keys unset. [FastAPI on Vercel](https://vercel.com/docs/frameworks/backend/fastapi)
+3. Import the repository again with root directory `frontend` and the **Vite** preset. Set `VITE_API_URL` to the API project's HTTPS origin at build time. Use `npm run build` and output directory `dist`. [Vite on Vercel](https://vercel.com/docs/frameworks/frontend/vite)
+4. Set `APP_ORIGINS` on the API project to the exact frontend production origin and redeploy the API. Confirm `/api/config` reports `public_demo_only: true`, `live: false`, and `guidelines_upload: true`. Test preflight, cross-meeting access rejection, and all three demos through review and export.
+
+Production sessions expire 24 hours after creation. A daily authenticated Vercel cron and new-meeting requests remove expired rows. The database admits at most 500 active sessions, and the demo returns a capacity message when full. Uploaded text-based PDFs have a 4 MiB file limit. The API retains only the extracted text and filename with the meeting. Use fictional or otherwise non-sensitive guidelines for the public demo.
 
 ## Verification
 
@@ -106,10 +110,13 @@ docker compose config -q
 
 Automated tests use a temporary database and mock provider failures. To regenerate the sample PDFs, run `.venv\Scripts\python backend/generate_examples.py`. The resulting [synthetic guidelines](output/pdf/synthetic-company-guidelines.pdf) and [example BRD](output/pdf/example-warehouse-brd.pdf) are included.
 
+Set `BRIEFLINE_TEST_POSTGRES_URL` to a disposable PostgreSQL database to include the serverless regression suite. It tests all scenario workflows, concurrent writes, bearer-token isolation, uploads, PDF response sizes, and expiry.
+
 ## MVP limits
 
 - Guideline extraction supports text-based PDFs up to 4 MB, 20 pages and 12,000 characters. Document headings are matched using known names and numbered headings. Briefline uses its own PDF formatting. Scanned templates need text conversion before upload.
 - Live transcript history is capped at 45,000 characters and 1,000 final segments. Audio during a disconnect is unavailable and diarisation requires analyst review.
 - The demo and local developer deployment are designed for individual meetings in one browser session. Closing the session can lose the access token.
-- Render Free can take about a minute to wake after idling. Its ephemeral filesystem resets on spin-down, restart or redeploy. Export any draft you want to keep. [Render Free limits](https://render.com/docs/free)
+- Public demo sessions expire after 24 hours. Export drafts you want to keep. Vercel Hobby and Neon Free usage quotas apply, and the first request after idle may take longer.
+- Vercel Functions limit requests and responses to 4.5 MB. Briefline caps the upload envelope near 4 MiB and trims large preview responses at a page boundary. Extremely large exports return a size error. [Vercel Function limits](https://vercel.com/docs/functions/limitations)
 - Real-provider smoke testing uses synthetic Opus audio. Physical microphone permissions, capture and in-room speaker separation require the manual browser test above.

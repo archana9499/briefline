@@ -203,12 +203,17 @@ def make_pdf(meeting):
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     return target.getvalue()
 
-def preview_pdf(meeting):
+def preview_pdf(meeting, byte_budget=None):
     pdf = make_pdf(meeting)
     with PDF_LOCK, fitz.open(stream=pdf, filetype="pdf") as document:
         pages = []
+        used = 256
         for index in range(min(20, document.page_count)):
             pixels = document[index].get_pixmap(matrix=fitz.Matrix(1.25, 1.25), alpha=False)
             encoded = base64.b64encode(pixels.tobytes("jpeg", jpg_quality=82)).decode("ascii")
-            pages.append("data:image/jpeg;base64," + encoded)
+            page = "data:image/jpeg;base64," + encoded
+            used += len(page) + 4
+            if byte_budget is not None and used > byte_budget:
+                break
+            pages.append(page)
         return {"pages": pages, "page_count": document.page_count}

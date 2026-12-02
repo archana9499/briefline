@@ -54,7 +54,7 @@ export function Setup({config, busy, create}:{config:Config|null;busy:boolean;cr
         <section className="card settings guideline-panel">
           <div className="section-heading"><div className="small-icon"><FileText size={17}/></div><div><h2>BRD guidelines</h2><p>Optional company guidance</p></div></div>
           <p className="guideline-copy">Guidelines can set section names, ordering and required topics. The exported draft uses Briefline’s typography and layout.</p>
-          {!config?.public_demo_only&&<label className="upload"><UploadCloud size={22}/><strong>{filename||"Choose a PDF"}</strong><small>Text-based PDF · Up to 4 MB</small><input ref={upload} name="guidelines" type="file" accept="application/pdf,.pdf" onChange={e=>{const file=e.target.files?.[0];e.target.setCustomValidity(file&&file.size>4194304?"Choose a PDF up to 4 MB.":"");setFilename(file?.name||"");setSample(false)}}/></label>}
+          {(config?.guidelines_upload ?? !config?.public_demo_only)&&<label className="upload"><UploadCloud size={22}/><strong>{filename||"Choose a PDF"}</strong><small>Text-based PDF · Up to 4 MB</small><input ref={upload} name="guidelines" type="file" accept="application/pdf,.pdf" onChange={e=>{const file=e.target.files?.[0];e.target.setCustomValidity(file&&file.size>4194304?"Choose a PDF up to 4 MB.":"");setFilename(file?.name||"");setSample(false)}}/></label>}
           <input type="hidden" name="sample" value={String(sample)}/>
           <div className="sample-controls">
             <button type="button" aria-pressed={sample} onClick={()=>{if(upload.current){upload.current.value="";upload.current.setCustomValidity("")}setFilename("");setSample(!sample)}}>{sample?"Remove sample guidelines":"Use sample guidelines"}</button>

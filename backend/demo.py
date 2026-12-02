@@ -1,7 +1,7 @@
 import copy
 from models import EMPTY
 from demo_dialogue import EXTENSIONS
-from documents import SAMPLE_TOPIC
+from documents import SAMPLE_TOPIC, required_topics
 
 SCENARIOS = {
     "Manufacturing": {
@@ -114,13 +114,17 @@ def analyse_demo(meeting):
         data["rules"].append(segment("Manufacturing", 13)["text"])
     if count >= 12 and meeting["industry"] == "Retail":
         data["rules"].append(segment("Retail", 11)["text"])
-    if count >= 6 and meeting.get("sample_guidelines"):
-        question = "Which ERP system must " + {
+    if count >= 6:
+        topics = [SAMPLE_TOPIC] if meeting.get("sample_guidelines") else required_topics(meeting.get("guidelines", ""))
+        erp_question = "Which ERP system must " + {
             "Manufacturing": "receive inventory movements and receipt confirmations",
             "IT": "exchange employee or cost-centre data with the service desk",
             "Retail": "exchange stock and order updates with the retail platform",
         }[meeting["industry"]] + ", if any?"
-        data["missing"].append(SAMPLE_TOPIC)
-        data["questions"].append(dict(id="Q-005", question=question, reason="The sample BRD requires an integration decision or an explicit out-of-scope statement.",
-            requirement=None, priority="High", status="Open", evidence=[], guideline_topic=SAMPLE_TOPIC))
+        for index, topic in enumerate(topics, start=5):
+            question = erp_question if topic.casefold() == SAMPLE_TOPIC.casefold() else f"What should the BRD record about {topic}?"
+            data["missing"].append(topic)
+            data["questions"].append(dict(
+                id=f"Q-{index:03}", question=question, reason="The BRD guidelines require this topic. Verify coverage before approval.",
+                requirement=None, priority="High", status="Open", evidence=[], guideline_topic=topic))
     return data
